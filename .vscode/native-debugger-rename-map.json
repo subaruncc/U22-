@@ -1,0 +1,5 @@
+{
+  "input_video": "入力動画",
+  "model_detect": "検知モデル",
+  "model_seg": "セグモデル"
+}
