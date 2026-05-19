@@ -3,60 +3,72 @@ import numpy as np
 from ultralytics import YOLO
 from tqdm import tqdm
 
-# .ptではなく .onnx を読み込むように指定
-# task='segment' を明示すると確実です
-model = YOLO('dourohantei2.onnx', task='segment')
+# 1. 設定（変数にまとめて見やすく）
+MODEL_PATH = 'dourohantei2.onnx'
+INPUT_VIDEO = 'videoplayback.mp4'
+OUTPUT_VIDEO = 'output_cycling_eye.mp4'
+ALPHA = 0.5  # 半透明度（0.0 〜 1.0）
 
-input_video_path = 'videoplayback.mp4'
-output_video_path = 'output_cycling_eye.mp4'
+# 色の設定 (BGR形式)
+COLOR_ROADWAY = [255, 0, 0]   # 車道：青
+COLOR_SIDEWALK = [0, 0, 255]  # 歩道：赤
+COLOR_DEFAULT = [0, 255, 255] # その他（階段や小道）：黄
 
-cap = cv2.VideoCapture(input_video_path)
+# 2. モデルと動画の読み込み
+model = YOLO(MODEL_PATH, task='segment')
+cap = cv2.VideoCapture(INPUT_VIDEO)
 
 # 動画情報の取得
 fps = int(cap.get(cv2.CAP_PROP_FPS))
-width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))   # 修正：WIDTHを取得
+width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
 height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
-# コーデック設定
+# 動画保存用の設定
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-out = cv2.VideoWriter(output_video_path, fourcc, fps, (width, height))
+out = cv2.VideoWriter(OUTPUT_VIDEO, fourcc, fps, (width, height))
 
-print(f"動画処理を開始します... 全{total_frames}フレーム")
+print(f"--- Chari-Eye 走行動画解析 ---")
+print(f"総フレーム数: {total_frames} | 解像度: {width}x{height}")
 
-for _ in tqdm(range(total_frames)):
+# 3. メイン処理（1フレームずつ解析）
+for _ in tqdm(range(total_frames), desc="解析中"):
     ret, frame = cap.read()
     if not ret:
         break
 
-    # ONNXモデルで推論
+    # AIで推論（不要なログは非表示）
     results = model(frame, verbose=False)
-
     overlay = frame.copy()
 
     for result in results:
-        if result.masks is not None:
-            # マスクデータを取得
-            for i, mask in enumerate(result.masks.data):
-                cls = int(result.boxes.cls[i])
+        if result.masks is None:
+            continue
 
-                # CPUに転送してnumpyに変換
-                mask_np = mask.cpu().numpy()
-                # 動画の元のサイズ(width, height)に合わせてリサイズ
-                mask_np = cv2.resize(mask_np, (width, height))
+        # マスクとクラスIDを同時にループ処理
+        for mask, cls_id in zip(result.masks.data, result.boxes.cls):
+            cls = int(cls_id)
 
-                # 色設定 (0: road -> 青, 1: sidewalk -> 赤)
-                color = [255, 0, 0] if cls == 0 else [0, 0, 255]
-                
-                # 0.5以上の確率の部分を塗りつぶし
-                overlay[mask_np > 0.5] = color
+            # マスクをNumPy配列にして動画サイズにリサイズ
+            mask_np = mask.cpu().numpy()
+            mask_np = cv2.resize(mask_np, (width, height))
 
-    # 透明度を設定して合成
-    alpha = 0.5
-    combined_frame = cv2.addWeighted(overlay, alpha, frame, 1 - alpha, 0)
+            # クレス名に応じて色を切り替え
+            if cls == 0:    # Roadway
+                color = COLOR_ROADWAY
+            elif cls == 1:  # Sidewalk
+                color = COLOR_SIDEWALK
+            else:           # path, upstairs, downstairs等
+                color = COLOR_DEFAULT
 
+            # 確率が0.5以上のピクセルを指定した色で塗りつぶし
+            overlay[mask_np > 0.5] = color
+
+    # 元のフレームと色付きレイヤーを合成
+    combined_frame = cv2.addWeighted(overlay, ALPHA, frame, 1 - ALPHA, 0)
     out.write(combined_frame)
 
+# 4. 後片付け
 cap.release()
 out.release()
-print(f"完了！保存先：{output_video_path}")
+print(f"\n解析が完了しました！保存先: {OUTPUT_VIDEO}")
