@@ -5,7 +5,7 @@ from tqdm import tqdm
 
 # .ptではなく .onnx を読み込むように指定
 # task='segment' を明示すると確実です
-model = YOLO('dourohantei.onnx', task='segment')
+model = YOLO('dourohantei2.onnx', task='segment')
 
 input_video_path = 'videoplayback.mp4'
 output_video_path = 'output_cycling_eye.mp4'
