@@ -54,18 +54,28 @@ for _ in tqdm(range(total_frames), desc="解析中"):
             cls = int(cls_id.item())
             score = float(conf.item())
 
-            # 確信度が低すぎるノイズ（空など）は一切塗らずに排除
-            if score < 0.60:
+            # 【修正】クラスごとに最適な確信度の合格ライン（しきい値）を設定
+            if cls == 0:  # 車道（Roadway）
+                if score < 0.50:  # 車道は50%以上で合格
+                    continue
+                color = COLOR_ROADWAY
+                
+            elif cls == 1:  # 歩道（Sidewalk）
+                if score < 0.35:  # 歩道は少し優しく35%以上で合格（これで復活します！）
+                    continue
+                color = COLOR_SIDEWALK
+                
+            else:
+                # 階段や小道、その他のクラスは無視
                 continue
 
             # マスクを動画サイズにリサイズ
             mask_np = mask.cpu().numpy()
             mask_np = cv2.resize(mask_np, (width, height))
             
-            # 判定された場所を「1」とする
             binary_mask = (mask_np > 0).astype(np.uint8)
 
-            # それぞれのキャンバスに形を記録していく
+            # それぞれのキャンバスに形を記録
             if cls == 0:
                 road_mask_total = cv2.bitwise_or(road_mask_total, binary_mask)
             elif cls == 1:
