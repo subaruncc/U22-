@@ -27,7 +27,7 @@ total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 out = cv2.VideoWriter(OUTPUT_VIDEO, fourcc, fps, (width, height))
 
-print(f"--- Chari-Eye 走行動画解析（左右端補正・緑ライン搭載 完全版） ---")
+print(f"--- Chari-Eye 走行動画解析（インテリジェント・ライン制御版） ---")
 print(f"総フレーム数: {total_frames} | 解像度: {width}x{height}")
 
 # 3. メイン処理
@@ -73,59 +73,65 @@ for _ in tqdm(range(total_frames), desc="解析中"):
             elif cls == 0:  # 歩道
                 side_mask_total = cv2.bitwise_or(side_mask_total, binary_mask)
 
-    # ――― ★【新機能】画面の左右両端の誤検知を「歩道」へ強制補正 ―――
-    # 画面の左端15% と 右端15% のエリアを示すマスク領域（境界線）を作成
+    # ――― ★ 左右両端の誤検知を「歩道」へ強制補正 ―――
     edge_zone = np.zeros((height, width), dtype=np.uint8)
     left_limit = int(width * 0.15)
     right_limit = int(width * 0.85)
     
-    edge_zone[:, :left_limit] = 1   # 左端エリアを有効化
-    edge_zone[:, right_limit:] = 1  # 右端エリアを有効化
+    edge_zone[:, :left_limit] = 1   # 左端エリア
+    edge_zone[:, right_limit:] = 1  # 右端エリア
 
-    # 画面の左右両端で「車道（青）」と判定されてしまった領域をビット演算で抽出
+    # 画面の左右両端で「車道（青）」と判定されてしまった領域を抽出
     mistaken_road = cv2.bitwise_and(road_mask_total, edge_zone)
 
-    # 誤検知された部分を車道マスクから引き算（削除）し、歩道マスクへ足し算（結合）
-    road_mask_total = cv2.bitwise_and(road_mask_total, cv2.bitwise_not(mistaken_road))
-    side_mask_total = cv2.bitwise_or(side_mask_total, mistaken_road)
-    # ――――――――――――――――――――――――――――――――――――――――
+    # 誤検知部分を車道から引き算し、歩道側へ強制引っ越し
+    # （※色塗り用の road_only などの計算にはこれが反映されます）
+    road_mask_adjusted = cv2.bitwise_and(road_mask_total, cv2.bitwise_not(mistaken_road))
+    side_mask_adjusted = cv2.bitwise_or(side_mask_total, mistaken_road)
 
     # --- 色塗りとライン描画のブレンド処理 ---
     overlay = frame.copy()
 
     # ① 車道と歩道が重なっている場所（紫）
-    mixed_mask = cv2.bitwise_and(road_mask_total, side_mask_total)
+    mixed_mask = cv2.bitwise_and(road_mask_adjusted, side_mask_adjusted)
     overlay[mixed_mask > 0] = COLOR_MIXED
 
     # ② 車道だけがある場所（青）
-    road_only = cv2.bitwise_and(road_mask_total, cv2.bitwise_not(mixed_mask))
+    road_only = cv2.bitwise_and(road_mask_adjusted, cv2.bitwise_not(mixed_mask))
     overlay[road_only > 0] = COLOR_ROADWAY
 
     # ③ 歩道だけがある場所（赤）
-    side_only = cv2.bitwise_and(side_mask_total, cv2.bitwise_not(mixed_mask))
+    side_only = cv2.bitwise_and(side_mask_adjusted, cv2.bitwise_not(mixed_mask))
     overlay[side_only > 0] = COLOR_SIDEWALK
 
     # 元の映像と色付きレイヤーを合成
     combined_frame = cv2.addWeighted(overlay, ALPHA, frame, 1 - ALPHA, 0)
 
-    # ④ 自転車が走るべき安全な「緑のナビゲーションライン」を計算して描画
-    contours, _ = cv2.findContours(road_only, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    
-    if contours:
-        # 画面の下半分（自転車の目の前）に走行ガイドを描画
-        for h_row in range(int(height * 0.6), int(height * 0.95), 20):
-            road_pixels = np.where(road_only[h_row, :] > 0)[0]
+    # ④ ★【走行状況自動判定】緑の走行可能ラインの制御
+    # 自転車の足元（画面下部30%）にどれだけ歩道（赤）が広がっているかをカウント
+    bottom_side_pixels = np.sum(side_mask_adjusted[int(height * 0.7):, :])
+    max_possible_pixels = width * (height * 0.3)
+
+    # 足元が歩道（赤）で埋め尽くされていない（＝車道を走っている）場合のみ緑ラインを描画
+    if bottom_side_pixels < (max_possible_pixels * 0.15):
+        
+        # 画面中央の正面を垂直方向にスキャン（奥から手前へ）
+        for h_row in range(int(height * 0.55), int(height * 0.95), 25):
+            # ラインの計算には、端っこカット前の「本来の広範な車道データ」を使うことで消失を防ぐ
+            road_pixels = np.where(road_mask_total[h_row, :] > 0)[0]
             
-            if len(road_pixels) > 10:
+            if len(road_pixels) > 20:
                 left_edge = road_pixels[0]
                 right_edge = road_pixels[-1]
                 
-                # 日本の左側通行（キープレフト：左から25%の位置）を狙う
+                # 日本の左側通行（キープレフト：左端から25%の位置）を計算
                 target_x = int(left_edge + (right_edge - left_edge) * 0.25)
                 
-                # ナビゲーション用の「緑の丸と光の輪」を描く
-                cv2.circle(combined_frame, (target_x, h_row), 6, COLOR_LINE, -1)
-                cv2.circle(combined_frame, (target_x, h_row), 12, COLOR_LINE, 2)
+                # 画面外への飛び出し防止ガード
+                if 0 < target_x < width:
+                    # ナビゲーション用の「緑の丸と光の輪」を描く
+                    cv2.circle(combined_frame, (target_x, h_row), 7, COLOR_LINE, -1)
+                    cv2.circle(combined_frame, (target_x, h_row), 14, COLOR_LINE, 2)
 
     # 1フレーム書き込み
     out.write(combined_frame)
