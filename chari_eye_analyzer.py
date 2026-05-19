@@ -27,7 +27,7 @@ total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 out = cv2.VideoWriter(OUTPUT_VIDEO, fourcc, fps, (width, height))
 
-print(f"--- Chari-Eye 走行動画解析（インテリジェント・ライン制御版） ---")
+print(f"--- Chari-Eye 走行動画解析（スマート補正・インテリジェントライン制御版） ---")
 print(f"総フレーム数: {total_frames} | 解像度: {width}x{height}")
 
 # 3. メイン処理
@@ -73,21 +73,31 @@ for _ in tqdm(range(total_frames), desc="解析中"):
             elif cls == 0:  # 歩道
                 side_mask_total = cv2.bitwise_or(side_mask_total, binary_mask)
 
-    # ――― ★ 左右両端の誤検知を「歩道」へ強制補正 ―――
+    # ――― ★【進化版】AIの自信度を考慮した左右両端スマート補正 ―――
+    # 画面の左端15% と 右端15% のエリア（エッジゾーン）を定義
     edge_zone = np.zeros((height, width), dtype=np.uint8)
     left_limit = int(width * 0.15)
     right_limit = int(width * 0.85)
-    
-    edge_zone[:, :left_limit] = 1   # 左端エリア
-    edge_zone[:, right_limit:] = 1  # 右端エリア
+    edge_zone[:, :left_limit] = 1
+    edge_zone[:, right_limit:] = 1
 
-    # 画面の左右両端で「車道（青）」と判定されてしまった領域を抽出
+    # AIが確信度 0.75 (75%) 以上の高スコアで「確実に車道だ！」と判定した領域を抽出
+    strong_road = np.zeros((height, width), dtype=np.uint8)
+    for result in results:
+        if result.masks is None: continue
+        for mask, cls_id, conf in zip(result.masks.data, result.boxes.cls, result.boxes.conf):
+            if int(cls_id.item()) == 1 and float(conf.item()) >= 0.75:
+                mask_np = cv2.resize(mask.cpu().numpy(), (width, height))
+                strong_road = cv2.bitwise_or(strong_road, (mask_np > 0).astype(np.uint8))
+
+    # 「画面の端っこ」かつ「AIの確信度が低め（75%未満）の怪しい車道領域」だけを抽出
     mistaken_road = cv2.bitwise_and(road_mask_total, edge_zone)
+    mistaken_road = cv2.bitwise_and(mistaken_road, cv2.bitwise_not(strong_road))
 
-    # 誤検知部分を車道から引き算し、歩道側へ強制引っ越し
-    # （※色塗り用の road_only などの計算にはこれが反映されます）
+    # 条件に当てはまる怪しい領域（歩道なのに車道と誤認された部分）だけを歩道マスクへ引っ越しさせる
     road_mask_adjusted = cv2.bitwise_and(road_mask_total, cv2.bitwise_not(mistaken_road))
     side_mask_adjusted = cv2.bitwise_or(side_mask_total, mistaken_road)
+    # ――――――――――――――――――――――――――――――――――――――――
 
     # --- 色塗りとライン描画のブレンド処理 ---
     overlay = frame.copy()
@@ -107,7 +117,7 @@ for _ in tqdm(range(total_frames), desc="解析中"):
     # 元の映像と色付きレイヤーを合成
     combined_frame = cv2.addWeighted(overlay, ALPHA, frame, 1 - ALPHA, 0)
 
-    # ④ ★【走行状況自動判定】緑の走行可能ラインの制御
+    # ④ 自転車が走るべき安全な「緑のナビゲーションライン」の制御
     # 自転車の足元（画面下部30%）にどれだけ歩道（赤）が広がっているかをカウント
     bottom_side_pixels = np.sum(side_mask_adjusted[int(height * 0.7):, :])
     max_possible_pixels = width * (height * 0.3)
@@ -117,7 +127,7 @@ for _ in tqdm(range(total_frames), desc="解析中"):
         
         # 画面中央の正面を垂直方向にスキャン（奥から手前へ）
         for h_row in range(int(height * 0.55), int(height * 0.95), 25):
-            # ラインの計算には、端っこカット前の「本来の広範な車道データ」を使うことで消失を防ぐ
+            # ラインの計算には元の「本来の車道データ」を使うことで、端っこでのライン消失を防ぐ
             road_pixels = np.where(road_mask_total[h_row, :] > 0)[0]
             
             if len(road_pixels) > 20:
