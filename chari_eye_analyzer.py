@@ -57,7 +57,7 @@ for _ in tqdm(range(total_frames), desc="解析中"):
                 if score < 0.70: continue  # 車道の合格ライン
                 
             elif cls == 0:  # 歩道(Sidewalk)
-                if score < 0.35: continue  # 歩道の合格ライン
+                if score < 0.50: continue  # 歩道の合格ライン
                 
             else:
                 continue
