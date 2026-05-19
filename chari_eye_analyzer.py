@@ -3,16 +3,15 @@ import numpy as np
 from ultralytics import YOLO
 from tqdm import tqdm
 
-# 1. 設定（変数にまとめて見やすく）
+# 1. 設定
 MODEL_PATH = 'dourohantei2.onnx'
 INPUT_VIDEO = 'videoplayback.mp4'
 OUTPUT_VIDEO = 'output_cycling_eye.mp4'
-ALPHA = 0.5  # 半透明度（0.0 〜 1.0）
+ALPHA = 0.5  # 半透明度
 
 # 色の設定 (BGR形式)
 COLOR_ROADWAY = [255, 0, 0]   # 車道：青
 COLOR_SIDEWALK = [0, 0, 255]  # 歩道：赤
-COLOR_DEFAULT = [0, 255, 255] # その他（階段や小道）：黄
 
 # 2. モデルと動画の読み込み
 model = YOLO(MODEL_PATH, task='segment')
@@ -31,43 +30,42 @@ out = cv2.VideoWriter(OUTPUT_VIDEO, fourcc, fps, (width, height))
 print(f"--- Chari-Eye 走行動画解析 ---")
 print(f"総フレーム数: {total_frames} | 解像度: {width}x{height}")
 
-# 3. メイン処理（1フレームずつ解析）
+# 3. メイン処理
 for _ in tqdm(range(total_frames), desc="解析中"):
     ret, frame = cap.read()
     if not ret:
         break
 
+    # 【対策1】AIの目のサイズ(640x640)にリサイズした画像をしっかり作る
     resized_frame = cv2.resize(frame, (640, 640))
 
-    # AIで推論
+    # AIで推論（リサイズした画像を渡す）
     results = model(resized_frame, verbose=False)
-
     overlay = frame.copy()
 
     for result in results:
         if result.masks is None:
             continue
 
-        # 【超重要】マスクデータと、それに対応する正しいクラスIDを「zip」でガッチリ組み合わせる
+        # マスクデータと、それに対応する正しいクラスIDのペアでループ
         for mask, cls_id in zip(result.masks.data, result.boxes.cls):
-            cls = int(cls_id)  # 正しいクラスIDを取得
+            # 【対策2】取り出した「cls_id」を int に変換する（ここを修正！）
+            cls = int(cls_id)
 
-            # マスクをNumPy配列にして、元の動画サイズ（フルHDなど）にリサイズ
+            # マスクを元の動画サイズにリサイズ
             mask_np = mask.cpu().numpy()
             mask_np = cv2.resize(mask_np, (width, height))
 
-            # クラスIDごとに厳密に色を割り振る (BGR形式)
+            # クラスIDごとに厳密に色を割り振る
             if cls == 0:
-                # Roadway（車道） = 青
-                color = [255, 0, 0]
+                color = COLOR_ROADWAY     # 車道（青）
             elif cls == 1:
-                # Sidewalk（歩道） = 赤
-                color = [0, 0, 255]
+                color = COLOR_SIDEWALK    # 歩道（赤）
             else:
-                # 階段や小道など、その他の誤検知は「色を塗らない（無視）」
+                # 階段、小道、空などのノイズは一切色を塗らずに無視！
                 continue
 
-            # 確率が0.5以上のピクセルだけを指定した色で塗りつぶす
+            # 確率が0.5以上のピクセルを指定した色で塗りつぶし
             overlay[mask_np > 0.5] = color
 
     # 元のフレームと色付きレイヤーを合成
