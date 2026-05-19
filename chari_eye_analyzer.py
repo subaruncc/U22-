@@ -37,8 +37,10 @@ for _ in tqdm(range(total_frames), desc="解析中"):
     if not ret:
         break
 
-    # AIで推論（不要なログは非表示）
-    results = model(frame, verbose=False)
+    resized_frame = cv2.resize(frame, (640, 640))
+
+    results = model(resized_frame, verbose=False)
+    
     overlay = frame.copy()
 
     for result in results:
