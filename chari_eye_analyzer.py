@@ -90,4 +90,4 @@ for _ in tqdm(range(total_frames), desc="解析中"):
 
 cap.release()
 out.release()
-print(f"\n解析が完了しました！保存先: {output_video}")
+print(f"\n解析が完了しました！保存先: {OUTPUT_VIDEO}")
