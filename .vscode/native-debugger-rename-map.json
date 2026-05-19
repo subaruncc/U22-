@@ -71,5 +71,11 @@
   "target_x": "目標X",
   "uint8": "uint8型",
   "where": "条件抽出",
-  "zeros": "ゼロ配列"
+  "zeros": "ゼロ配列",
+  "kernel_size": "カーネルサイズ",
+  "morph_kernel": "モルフォロジーカーネル",
+  "morphologyEx": "モルフォロジー変換",
+  "ones": "全要素1配列",
+  "road_mask_clean": "車道マスク（ノイズ除去後）",
+  "side_mask_clean": "歩道マスク（ノイズ除去後）"
 }
