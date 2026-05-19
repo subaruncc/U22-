@@ -13,7 +13,7 @@ ALPHA = 0.5  # 半透明度
 COLOR_ROADWAY = [255, 0, 0]   # 車道：青
 COLOR_SIDEWALK = [0, 0, 255]  # 歩道：赤
 COLOR_MIXED = [255, 0, 255]   # 車道＋歩道：紫
-COLOR_LINE = [0, 255, 0]      # ★走行可能ライン：緑
+COLOR_LINE = [0, 255, 0]      # 走行可能ライン：緑
 
 # 2. モデルと動画の読み込み
 model = YOLO(MODEL_PATH, task='segment')
@@ -27,7 +27,7 @@ total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 out = cv2.VideoWriter(OUTPUT_VIDEO, fourcc, fps, (width, height))
 
-print(f"--- Chari-Eye 走行動画解析（緑のナビゲーションライン搭載） ---")
+print(f"--- Chari-Eye 走行動画解析（ID反転・緑ライン搭載版） ---")
 
 # 3. メイン処理
 for _ in tqdm(range(total_frames), desc="解析中"):
@@ -51,11 +51,13 @@ for _ in tqdm(range(total_frames), desc="解析中"):
             cls = int(cls_id.item())
             score = float(conf.item())
 
-            # クラスごとに最適な合格ラインを設定
-            if cls == 0:    # 車道
-                if score < 0.50: continue
-            elif cls == 1:  # 歩道
-                if score < 0.35: continue
+            # 【重要修正】実際の動画に合わせてIDの役割を入れ替え
+            if cls == 1:    # ★ID 1 が「車道(Roadway)」だった場合
+                if score < 0.50: continue  # 車道の合格ライン
+                
+            elif cls == 0:  # ★ID 0 が「歩道(Sidewalk)」だった場合
+                if score < 0.35: continue  # 歩道の合格ライン
+                
             else:
                 continue
 
@@ -64,9 +66,10 @@ for _ in tqdm(range(total_frames), desc="解析中"):
             mask_np = cv2.resize(mask_np, (width, height))
             binary_mask = (mask_np > 0).astype(np.uint8)
 
-            if cls == 0:
+            # キャンバスへの振り分けも入れ替え
+            if cls == 1:    # 車道キャンバスへ
                 road_mask_total = cv2.bitwise_or(road_mask_total, binary_mask)
-            elif cls == 1:
+            elif cls == 0:  # 歩道キャンバスへ
                 side_mask_total = cv2.bitwise_or(side_mask_total, binary_mask)
 
     # --- 色塗りとライン描画のブレンド処理 ---
@@ -84,32 +87,26 @@ for _ in tqdm(range(total_frames), desc="解析中"):
     side_only = cv2.bitwise_and(side_mask_total, cv2.bitwise_not(mixed_mask))
     overlay[side_only > 0] = COLOR_SIDEWALK
 
-    # 元の映像と色付きレイヤーを合成（ここで一旦道路を半透明で塗る）
+    # 元の映像と色付きレイヤーを合成
     combined_frame = cv2.addWeighted(overlay, ALPHA, frame, 1 - ALPHA, 0)
 
-    # ④ ★【新機能】自転車が走るべき安全な「緑のセンターライン」を計算して描画
-    # 「車道だけがある場所」の輪郭（エッジ）を見つける
+    # ④ 自転車が走るべき安全な「緑のナビゲーションライン」を計算して描画
     contours, _ = cv2.findContours(road_only, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     
     if contours:
-        # 画面の下半分（自転車の目の前）に限定してラインを引く
-        # 車道エリアの左右の境界線の「真ん中（重心）」を計算して線を繋ぐ
+        # 画面の下半分（自転車の目の前）に走行ガイドを描画
         for h_row in range(int(height * 0.6), int(height * 0.95), 20):
-            # 特定の高さ（h_row）における車道の横ピクセル（幅）を取得
             road_pixels = np.where(road_only[h_row, :] > 0)[0]
             
-            # 車道が存在し、ある程度の幅がある場合のみ中心点を計算
             if len(road_pixels) > 10:
                 left_edge = road_pixels[0]
                 right_edge = road_pixels[-1]
                 
-                # 自転車は左側通行なので、車道の「左寄り（左端から1/4〜1/3の位置）」を走行ラインにする
+                # 日本の左側通行（キープレフト：左から25%の位置）を狙う
                 target_x = int(left_edge + (right_edge - left_edge) * 0.25)
                 
-                # ナビゲーション用の「緑の丸（光るドット）」を等間隔で描く
+                # ナビゲーション用の「緑の丸と光の輪」を描く
                 cv2.circle(combined_frame, (target_x, h_row), 6, COLOR_LINE, -1)
-                
-                # 少しサイバー感を出すために、ドットの周りに薄い光の輪を重ねる
                 cv2.circle(combined_frame, (target_x, h_row), 12, COLOR_LINE, 2)
 
     # 1フレーム書き込み
