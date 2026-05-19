@@ -39,31 +39,35 @@ for _ in tqdm(range(total_frames), desc="解析中"):
 
     resized_frame = cv2.resize(frame, (640, 640))
 
+    # AIで推論
     results = model(resized_frame, verbose=False)
-    
+
     overlay = frame.copy()
 
     for result in results:
         if result.masks is None:
             continue
 
-        # マスクとクラスIDを同時にループ処理
+        # 【超重要】マスクデータと、それに対応する正しいクラスIDを「zip」でガッチリ組み合わせる
         for mask, cls_id in zip(result.masks.data, result.boxes.cls):
-            cls = int(cls_id)
+            cls = int(cls_id)  # 正しいクラスIDを取得
 
-            # マスクをNumPy配列にして動画サイズにリサイズ
+            # マスクをNumPy配列にして、元の動画サイズ（フルHDなど）にリサイズ
             mask_np = mask.cpu().numpy()
             mask_np = cv2.resize(mask_np, (width, height))
 
-            # クレス名に応じて色を切り替え
-            if cls == 0:    # Roadway
-                color = COLOR_ROADWAY
-            elif cls == 1:  # Sidewalk
-                color = COLOR_SIDEWALK
-            else:           # path, upstairs, downstairs等
-                color = COLOR_DEFAULT
+            # クラスIDごとに厳密に色を割り振る (BGR形式)
+            if cls == 0:
+                # Roadway（車道） = 青
+                color = [255, 0, 0]
+            elif cls == 1:
+                # Sidewalk（歩道） = 赤
+                color = [0, 0, 255]
+            else:
+                # 階段や小道など、その他の誤検知は「色を塗らない（無視）」
+                continue
 
-            # 確率が0.5以上のピクセルを指定した色で塗りつぶし
+            # 確率が0.5以上のピクセルだけを指定した色で塗りつぶす
             overlay[mask_np > 0.5] = color
 
     # 元のフレームと色付きレイヤーを合成
