@@ -12,23 +12,21 @@ ALPHA = 0.5  # 半透明度
 # 色の設定 (BGR形式)
 COLOR_ROADWAY = [255, 0, 0]   # 車道：青
 COLOR_SIDEWALK = [0, 0, 255]  # 歩道：赤
+COLOR_MIXED = [255, 0, 255]   # 車道＋歩道（重複エリア）：紫
 
 # 2. モデルと動画の読み込み
 model = YOLO(MODEL_PATH, task='segment')
 cap = cv2.VideoCapture(INPUT_VIDEO)
 
-# 動画情報の取得
 fps = int(cap.get(cv2.CAP_PROP_FPS))
 width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
 height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
-# 動画保存用の設定
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-out = cv2.VideoWriter(OUTPUT_VIDEO, fourcc, fps, (width, height))
+out = cv2.VideoWriter(output_video, fourcc, fps, (width, height))
 
-print(f"--- Chari-Eye 走行動画解析 ---")
-print(f"総フレーム数: {total_frames} | 解像度: {width}x{height}")
+print(f"--- Chari-Eye 走行動画解析（重複エリア：紫モード） ---")
 
 # 3. メイン処理
 for _ in tqdm(range(total_frames), desc="解析中"):
@@ -36,49 +34,60 @@ for _ in tqdm(range(total_frames), desc="解析中"):
     if not ret:
         break
 
-    # 【対策1】AIの目のサイズ(640x640)にリサイズした画像をしっかり作る
+    # AIの入力サイズ(640x640)にリサイズ
     resized_frame = cv2.resize(frame, (640, 640))
 
-    # AIで推論（リサイズした画像を渡す）
+    # AI推論
     results = model(resized_frame, verbose=False)
-    overlay = frame.copy()
+    
+    # 【新ロジック】車道用と歩道用の「白黒マスクキャンバス」を毎フレーム個別に用意
+    road_mask_total = np.zeros((height, width), dtype=np.uint8)
+    side_mask_total = np.zeros((height, width), dtype=np.uint8)
 
     for result in results:
         if result.masks is None:
             continue
 
-        # マスクデータ、クラスID、確信度（Conf）を同時にループ処理
         for mask, cls_id, conf in zip(result.masks.data, result.boxes.cls, result.boxes.conf):
-            
-            # 【重要】.item() を使って、Tensor型から純粋なPythonの数値に確実に変換する
             cls = int(cls_id.item())
             score = float(conf.item())
 
-            # 【対策】AIの自信（確信度）が 60% 未満の怪しい判定は、ノイズとみなして一切塗らない
+            # 確信度が低すぎるノイズ（空など）は徹底排除
             if score < 0.60:
                 continue
 
-            # マスクを元の動画サイズにリサイズ
+            # マスクを動画サイズにリサイズ
             mask_np = mask.cpu().numpy()
             mask_np = cv2.resize(mask_np, (width, height))
+            
+            # 【対策】0より大きい（AIが少しでも反応した）ピクセルを「1」として抽出
+            binary_mask = (mask_np > 0).astype(np.uint8)
 
-            # クラスIDごとに厳密に色を割り振る
+            # それぞれの専用キャンバスに形を足し算していく
             if cls == 0:
-                color = COLOR_ROADWAY     # 車道（青）
+                road_mask_total = cv2.bitwise_or(road_mask_total, binary_mask)
             elif cls == 1:
-                color = COLOR_SIDEWALK    # 歩道（赤）
-            else:
-                # 2番以降（階段、小道、その他）のクラスは一切色を塗らずに無視！
-                continue
+                side_mask_total = cv2.bitwise_or(side_mask_total, binary_mask)
 
-            # 確率が0.5以上のピクセルを指定した色で塗りつぶし
-            overlay[mask_np > 0.5] = color
+    # --- 色塗りのブレンド処理 ---
+    overlay = frame.copy()
 
-    # 元のフレームと色付きレイヤーを合成
+    # 1. 車道と歩道が重なっている場所（紫）
+    mixed_mask = cv2.bitwise_and(road_mask_total, side_mask_total)
+    overlay[mixed_mask > 0] = COLOR_MIXED
+
+    # 2. 車道だけがある場所（青）
+    road_only = cv2.bitwise_and(road_mask_total, cv2.bitwise_not(mixed_mask))
+    overlay[road_only > 0] = COLOR_ROADWAY
+
+    # 3. 歩道だけがある場所（赤）
+    side_only = cv2.bitwise_and(side_mask_total, cv2.bitwise_not(mixed_mask))
+    overlay[side_only > 0] = COLOR_SIDEWALK
+
+    # 元の映像と合成
     combined_frame = cv2.addWeighted(overlay, ALPHA, frame, 1 - ALPHA, 0)
     out.write(combined_frame)
 
-# 4. 後片付け
 cap.release()
 out.release()
-print(f"\n解析が完了しました！保存先: {OUTPUT_VIDEO}")
+print(f"\n解析が完了しました！保存先: {output_video}")
