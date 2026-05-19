@@ -47,10 +47,16 @@ for _ in tqdm(range(total_frames), desc="解析中"):
         if result.masks is None:
             continue
 
-        # マスクデータと、それに対応する正しいクラスIDのペアでループ
-        for mask, cls_id in zip(result.masks.data, result.boxes.cls):
-            # 【対策2】取り出した「cls_id」を int に変換する（ここを修正！）
-            cls = int(cls_id)
+        # マスクデータ、クラスID、確信度（Conf）を同時にループ処理
+        for mask, cls_id, conf in zip(result.masks.data, result.boxes.cls, result.boxes.conf):
+            
+            # 【重要】.item() を使って、Tensor型から純粋なPythonの数値に確実に変換する
+            cls = int(cls_id.item())
+            score = float(conf.item())
+
+            # 【対策】AIの自信（確信度）が 60% 未満の怪しい判定は、ノイズとみなして一切塗らない
+            if score < 0.60:
+                continue
 
             # マスクを元の動画サイズにリサイズ
             mask_np = mask.cpu().numpy()
@@ -62,7 +68,7 @@ for _ in tqdm(range(total_frames), desc="解析中"):
             elif cls == 1:
                 color = COLOR_SIDEWALK    # 歩道（赤）
             else:
-                # 階段、小道、空などのノイズは一切色を塗らずに無視！
+                # 2番以降（階段、小道、その他）のクラスは一切色を塗らずに無視！
                 continue
 
             # 確率が0.5以上のピクセルを指定した色で塗りつぶし
