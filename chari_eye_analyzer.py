@@ -54,7 +54,7 @@ for _ in tqdm(range(total_frames), desc="解析中"):
 
             # 実際の動画（データセット）に合わせてIDの役割をチェック
             if cls == 1:    # 車道(Roadway)
-                if score < 0.50: continue  # 車道の合格ライン
+                if score < 0.70: continue  # 車道の合格ライン
                 
             elif cls == 0:  # 歩道(Sidewalk)
                 if score < 0.35: continue  # 歩道の合格ライン
