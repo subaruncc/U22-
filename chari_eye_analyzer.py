@@ -27,7 +27,8 @@ total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 out = cv2.VideoWriter(OUTPUT_VIDEO, fourcc, fps, (width, height))
 
-print(f"--- Chari-Eye 走行動画解析（ID反転・緑ライン搭載版） ---")
+print(f"--- Chari-Eye 走行動画解析（左右端補正・緑ライン搭載 完全版） ---")
+print(f"総フレーム数: {total_frames} | 解像度: {width}x{height}")
 
 # 3. メイン処理
 for _ in tqdm(range(total_frames), desc="解析中"):
@@ -51,11 +52,11 @@ for _ in tqdm(range(total_frames), desc="解析中"):
             cls = int(cls_id.item())
             score = float(conf.item())
 
-            # 【重要修正】実際の動画に合わせてIDの役割を入れ替え
-            if cls == 1:    # ★ID 1 が「車道(Roadway)」だった場合
+            # 実際の動画（データセット）に合わせてIDの役割をチェック
+            if cls == 1:    # 車道(Roadway)
                 if score < 0.50: continue  # 車道の合格ライン
                 
-            elif cls == 0:  # ★ID 0 が「歩道(Sidewalk)」だった場合
+            elif cls == 0:  # 歩道(Sidewalk)
                 if score < 0.35: continue  # 歩道の合格ライン
                 
             else:
@@ -66,11 +67,28 @@ for _ in tqdm(range(total_frames), desc="解析中"):
             mask_np = cv2.resize(mask_np, (width, height))
             binary_mask = (mask_np > 0).astype(np.uint8)
 
-            # キャンバスへの振り分けも入れ替え
-            if cls == 1:    # 車道キャンバスへ
+            # キャンバスへの振り分け
+            if cls == 1:    # 車道
                 road_mask_total = cv2.bitwise_or(road_mask_total, binary_mask)
-            elif cls == 0:  # 歩道キャンバスへ
+            elif cls == 0:  # 歩道
                 side_mask_total = cv2.bitwise_or(side_mask_total, binary_mask)
+
+    # ――― ★【新機能】画面の左右両端の誤検知を「歩道」へ強制補正 ―――
+    # 画面の左端15% と 右端15% のエリアを示すマスク領域（境界線）を作成
+    edge_zone = np.zeros((height, width), dtype=np.uint8)
+    left_limit = int(width * 0.15)
+    right_limit = int(width * 0.85)
+    
+    edge_zone[:, :left_limit] = 1   # 左端エリアを有効化
+    edge_zone[:, right_limit:] = 1  # 右端エリアを有効化
+
+    # 画面の左右両端で「車道（青）」と判定されてしまった領域をビット演算で抽出
+    mistaken_road = cv2.bitwise_and(road_mask_total, edge_zone)
+
+    # 誤検知された部分を車道マスクから引き算（削除）し、歩道マスクへ足し算（結合）
+    road_mask_total = cv2.bitwise_and(road_mask_total, cv2.bitwise_not(mistaken_road))
+    side_mask_total = cv2.bitwise_or(side_mask_total, mistaken_road)
+    # ――――――――――――――――――――――――――――――――――――――――
 
     # --- 色塗りとライン描画のブレンド処理 ---
     overlay = frame.copy()
