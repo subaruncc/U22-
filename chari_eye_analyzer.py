@@ -14,6 +14,7 @@ COLOR_ROADWAY = [255, 0, 0]   # 車道：青
 COLOR_SIDEWALK = [0, 0, 255]  # 歩道：赤
 COLOR_MIXED = [255, 0, 255]   # 車道＋歩道：紫
 COLOR_LINE = [0, 255, 0]      # 走行可能ライン：緑
+COLOR_WHITE_LINE = [255, 255, 255] # ★強調する白線の色
 
 # 2. モデルと動画の読み込み
 model = YOLO(MODEL_PATH, task='segment')
@@ -27,10 +28,10 @@ total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 fourcc = cv2.VideoWriter_fourcc(*'mp4v')
 out = cv2.VideoWriter(OUTPUT_VIDEO, fourcc, fps, (width, height))
 
-print(f"--- Chari-Eye 走行動画解析（ノイズ除去・モルフォロジー補正版） ---")
+print(f"--- Chari-Eye 走行動画解析（モルフォロジー＋白線強調ARエディション） ---")
 print(f"総フレーム数: {total_frames} | 解像度: {width}x{height}")
 
-# モルフォロジー変換用のカーネル（ノイズ除去の強さ。大きくするとより滑らかになります）
+# モルフォロジー変換用のカーネル（ノイズ除去の強さ）
 kernel_size = 15
 morph_kernel = np.ones((kernel_size, kernel_size), np.uint8)
 
@@ -72,14 +73,28 @@ for _ in tqdm(range(total_frames), desc="解析中"):
             elif cls == 0:
                 side_mask_total = cv2.bitwise_or(side_mask_total, binary_mask)
 
-    # ――― ★【改善版】モルフォロジー変換によるノイズ除去と平滑化 ―――
-    # 1. オープニング処理 (小さな点状の誤認識ノイズを消去)
+    # ――― ★ モルフォロジー変換によるノイズ除去と平滑化 ―――
     road_mask_clean = cv2.morphologyEx(road_mask_total, cv2.MORPH_OPEN, morph_kernel)
     side_mask_clean = cv2.morphologyEx(side_mask_total, cv2.MORPH_OPEN, morph_kernel)
 
-    # 2. クロージング処理 (領域内にできた小さな穴を埋める)
     road_mask_clean = cv2.morphologyEx(road_mask_clean, cv2.MORPH_CLOSE, morph_kernel)
     side_mask_clean = cv2.morphologyEx(side_mask_clean, cv2.MORPH_CLOSE, morph_kernel)
+
+    # ――― ★【新機能】Cannyエッジ検出による「道路の白線」の自動抽出 ―――
+    # 元の映像をグレースケール化＋ボカシでノイズを抑える
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    # エッジ（輪郭）を抽出する（数値を変えると線の拾いやすさが変わります）
+    edges = cv2.Canny(blurred, 50, 150)
+
+    # 画面の手前（下半分）の車道領域の中にあるエッジだけを「白線」として切り出す
+    lane_mask = np.zeros_like(edges)
+    lane_mask[int(height * 0.45):, :] = 1
+    extracted_lines = cv2.bitwise_and(edges, edges, mask=cv2.bitwise_and(road_mask_clean, lane_mask))
+
+    # 白線の線を少し太くして見やすくする（ダイレーション処理）
+    line_kernel = np.ones((3, 3), np.uint8)
+    extracted_lines = cv2.dilate(extracted_lines, line_kernel, iterations=1)
     # ――――――――――――――――――――――――――――――――――――――――――――――――
 
     # --- 色塗りとライン描画のブレンド処理 ---
@@ -89,8 +104,9 @@ for _ in tqdm(range(total_frames), desc="解析中"):
     mixed_mask = cv2.bitwise_and(road_mask_clean, side_mask_clean)
     overlay[mixed_mask > 0] = COLOR_MIXED
 
-    # ② 車道だけがある場所（青）
+    # ② 車道だけがある場所（青）から、抽出した「白線の位置」を引き算して型抜きする！
     road_only = cv2.bitwise_and(road_mask_clean, cv2.bitwise_not(mixed_mask))
+    road_only = cv2.bitwise_and(road_only, cv2.bitwise_not(extracted_lines)) # 型抜き
     overlay[road_only > 0] = COLOR_ROADWAY
 
     # ③ 歩道だけがある場所（赤）
@@ -100,29 +116,24 @@ for _ in tqdm(range(total_frames), desc="解析中"):
     # 元の映像と色付きレイヤーを合成
     combined_frame = cv2.addWeighted(overlay, ALPHA, frame, 1 - ALPHA, 0)
 
+    # ★【仕上げ】型抜きした白線の部分に、上からクッキリと白い（または近未来的な）色を乗せる
+    combined_frame[extracted_lines > 0] = COLOR_WHITE_LINE
+
     # ④ 自転車が走るべき安全な「緑のナビゲーションライン」の制御
-    # 自転車の足元（画面下部30%）にどれだけ歩道（赤）が広がっているかをカウント
     bottom_side_pixels = np.sum(side_mask_clean[int(height * 0.7):, :])
     max_possible_pixels = width * (height * 0.3)
 
-    # 足元が歩道（赤）で埋め尽くされていない（＝車道を走っている）場合のみ緑ラインを描画
     if bottom_side_pixels < (max_possible_pixels * 0.15):
-        
-        # 画面中央の正面を垂直方向にスキャン（奥から手前へ）
         for h_row in range(int(height * 0.55), int(height * 0.95), 25):
-            # ラインの計算にはノイズ除去済みのマスクを使用
             road_pixels = np.where(road_mask_clean[h_row, :] > 0)[0]
             
             if len(road_pixels) > 20:
                 left_edge = road_pixels[0]
                 right_edge = road_pixels[-1]
                 
-                # 日本の左側通行（キープレフト：左端から25%の位置）を計算
                 target_x = int(left_edge + (right_edge - left_edge) * 0.25)
                 
-                # 画面外への飛び出し防止ガード
                 if 0 < target_x < width:
-                    # ナビゲーション用の「緑の丸と光の輪」を描く
                     cv2.circle(combined_frame, (target_x, h_row), 7, COLOR_LINE, -1)
                     cv2.circle(combined_frame, (target_x, h_row), 14, COLOR_LINE, 2)
 
