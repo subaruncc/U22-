@@ -5,7 +5,7 @@ from tqdm import tqdm
 
 # 1. 設定
 MODEL_PATH = 'dourohantei2.onnx'
-INPUT_VIDEO = 'videoplayback.mp4'
+INPUT_VIDEO = 'videoplayback2.mp4'
 OUTPUT_VIDEO = 'output_cycling_eye_fixed.mp4'
 ALPHA = 0.5  # 半透明度
 
