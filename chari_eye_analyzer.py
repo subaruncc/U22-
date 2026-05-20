@@ -18,6 +18,7 @@ COLOR_WHITE_LINE = [255, 255, 255] # ★強調する白線の色
 
 # 2. モデルと動画の読み込み
 model = YOLO(MODEL_PATH, task='segment')
+print(model.names)
 cap = cv2.VideoCapture(INPUT_VIDEO)
 
 fps = int(cap.get(cv2.CAP_PROP_FPS))
