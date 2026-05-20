@@ -60,7 +60,7 @@ for _ in tqdm(range(total_frames), desc="解析中"):
 
             # 閾値の判定
             if cls == 1 and score < 0.40: continue  # 車道の合格ライン
-            elif cls == 0 and score < 0.50: continue  # 歩道の合格ライン
+            elif cls == 0 and score < 0.60: continue  # 歩道の合格ライン
             elif cls not in [0, 1]: continue
 
             # マスクを動画サイズにリサイズ
