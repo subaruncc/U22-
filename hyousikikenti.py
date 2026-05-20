@@ -6,7 +6,7 @@ from ultralytics import YOLO
 # 1. 設定
 # ==========================================
 MODEL_PATH = 'hyousiki.onnx'       # 標識モデル
-INPUT_IMAGE = 'sign_test.jpg'      # 実験したい画像
+INPUT_IMAGE = 'tomare.png'      # 実験したい画像
 OUTPUT_IMAGE = 'output_sign_result.jpg' # 結果画像の保存先
 OUTPUT_TXT = 'output_sign_result.txt'   # ★結果テキストの保存先（DBの代わり）
 
