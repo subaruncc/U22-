@@ -51,8 +51,8 @@ for result in results:
         cls_id = int(box.cls[0].item())
         score = float(box.conf[0].item())
 
-        # 確信度40%未満はカット
-        if score < 0.40:
+        # 確信度20%未満はカット
+        if score < 0.20:
             continue
 
         sign_count += 1
