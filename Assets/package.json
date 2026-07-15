@@ -1,0 +1,7 @@
+{
+  "name": "com.yourname.screenrecorder",
+  "version": "1.0.0",
+  "displayName": "Screen Recorder",
+  "description": "録画機能パッケージです。",
+  "unity": "2021.3"
+}
