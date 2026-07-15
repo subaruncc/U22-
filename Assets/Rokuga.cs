@@ -4,7 +4,6 @@ using UnityEngine.Networking;
 using System.IO;
 using System.Collections;
 using System;
-using TMPro;
 
 public class Rokuga : MonoBehaviour
 {
@@ -12,19 +11,10 @@ public class Rokuga : MonoBehaviour
 
     [Header("Cloudflare Tunnel URL")]
     // ⚠️ ここにCloudflareから発行されたURLを入力してください
-    public string serverUrl = "https://sit-vocals-publishers-offer.trycloudflare.com/api/upload";
+    public string serverUrl = "https://button-extra-segment-now.trycloudflare.com/api/upload";
 
     [Header("Camera Display (RawImage)")]
     public RawImage cameraDisplay;
-
-    [Header("Status Text (TMP)")]
-    public TextMeshProUGUI statusText;
-
-    [Header("Save Path Text (TMP)")]
-    public TextMeshProUGUI savePathText;
-
-    [Header("AI Detection UI")]
-    public TextMeshProUGUI detectionResultText;
 
     private WebCamTexture webCamTexture;
     private bool isRunning = false;
@@ -49,8 +39,6 @@ public class Rokuga : MonoBehaviour
 
     void Start()
     {
-        // 💡 ローカルAIエンジン(Sentis)の初期化コードはすべて不要になったため削除しました
-
         if (WebCamTexture.devices.Length > 0)
         {
             bool foundBackCamera = false;
@@ -73,7 +61,7 @@ public class Rokuga : MonoBehaviour
         }
         else
         {
-            if (statusText != null) statusText.text = "Camera Error";
+            Debug.LogError("[Rokuga] Camera Error: カメラデバイスが見つかりません。");
             return;
         }
 
@@ -92,8 +80,7 @@ public class Rokuga : MonoBehaviour
         isRunning = true;
         webCamTexture.Play();
 
-        if (statusText != null) statusText.text = "Ready";
-        if (savePathText != null) savePathText.text = "";
+        Debug.Log("[Rokuga] System Status: Ready");
     }
 
     private void AutoStartRecording()
@@ -112,11 +99,11 @@ public class Rokuga : MonoBehaviour
             }
             isRecordingVideo = true;
             nextCaptureTime = Time.time;
+            Debug.Log($"[Rokuga] Recording Started. Save Path: {videoSavePath}");
         }
         catch (Exception ex)
         {
-            Debug.LogError($"[Chari-Eye] Failed to create log directory: {ex.Message}");
-            if (statusText != null) statusText.text = "Init Error";
+            Debug.LogError($"[Rokuga] Init Error (Failed to create log directory): {ex.Message}");
         }
     }
 
@@ -162,7 +149,7 @@ public class Rokuga : MonoBehaviour
         }
         catch (Exception ex)
         {
-            Debug.LogError($"テクスチャ生成エラー: {ex.Message}");
+            Debug.LogError($"[Rokuga] テクスチャ生成エラー: {ex.Message}");
             isProcessingAI = false;
             yield break;
         }
@@ -191,15 +178,11 @@ public class Rokuga : MonoBehaviour
                 {
                     // 「stop」と返ってきたら、ファイル名の頭に「stop_」を付与
                     finalFileName = $"stop_{timestamp}";
-
-                    if (detectionResultText != null)
-                    {
-                        detectionResultText.text = "<color=red>【止まれ】検知！</color>";
-                    }
+                    Debug.LogWarning("[Rokuga] AI Detection: 【止まれ】検知！");
                 }
                 else
                 {
-                    if (detectionResultText != null) detectionResultText.text = "安全";
+                    Debug.Log("[Rokuga] AI Detection: 安全");
                 }
 
                 // 6. 画像を端末（Androidなど）のローカルフォルダに保存
@@ -210,13 +193,13 @@ public class Rokuga : MonoBehaviour
                 }
                 catch (Exception ex)
                 {
-                    Debug.LogError($"ファイルの保存に失敗: {ex.Message}");
+                    Debug.LogError($"[Rokuga] ファイルの保存に失敗: {ex.Message}");
                 }
             }
             else
             {
-                Debug.LogError($"サーバー通信エラー: {request.error}");
-                if (detectionResultText != null) detectionResultText.text = "通信エラー";
+                Debug.LogError($"[Rokuga] サーバー通信エラー: {request.error}");
+                Debug.LogError("[Rokuga] AI Detection: 通信エラー");
             }
         }
 
@@ -229,8 +212,8 @@ public class Rokuga : MonoBehaviour
         if (!isRecordingVideo) return;
         isRecordingVideo = false;
 
-        if (statusText != null) statusText.text = "<color=green>Saved Successfully!</color>";
-        if (savePathText != null) savePathText.text = $"[Folder Location]\n{videoSavePath}";
+        Debug.Log("[Rokuga] Saved Successfully!");
+        Debug.Log($"[Rokuga] Folder Location: {videoSavePath}");
     }
 
     public void StopSystem()
