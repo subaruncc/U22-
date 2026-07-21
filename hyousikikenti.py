@@ -4,139 +4,165 @@ from ultralytics import YOLO
 # ==========================================
 # 1. 設定
 # ==========================================
-MODEL_PATH = "hyousiki5.onnx"          # 標識モデル
-INPUT_IMAGE = "tomare.png"             # 入力画像
-OUTPUT_IMAGE = "output_sign_result.jpg"
+MODEL_PATH = "hyousiki5.onnx"
+INPUT_VIDEO = "Video.806307560.465097_6983.mp4"
+OUTPUT_VIDEO = "output_sign_result.mp4"
 OUTPUT_TXT = "output_sign_result.txt"
 
+
 # ==========================================
-# 2. モデルと画像の読み込み
+# 2. モデル・動画読み込み
 # ==========================================
 model = YOLO(MODEL_PATH, task="detect")
 
-frame = cv2.imread(INPUT_IMAGE)
+# クラス一覧を表示
+print("検出可能なクラス:")
+print(model.names)
 
-if frame is None:
-    print(f"エラー: {INPUT_IMAGE} が見つかりません。")
+cap = cv2.VideoCapture(INPUT_VIDEO)
+
+if not cap.isOpened():
+    print(f"エラー: {INPUT_VIDEO} が開けません。")
     exit()
 
-height, width = frame.shape[:2]
+# 動画情報取得
+width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+fps = cap.get(cv2.CAP_PROP_FPS)
 
-print("===== Chari-Eye 標識認識 =====")
+# 出力動画
+fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+writer = cv2.VideoWriter(
+    OUTPUT_VIDEO,
+    fourcc,
+    fps,
+    (width, height)
+)
 
-# ==========================================
-# 3. AI推論
-# ==========================================
-resized_frame = cv2.resize(frame, (640, 640))
-results = model(resized_frame, verbose=False)
-
-BOX_COLOR = (0, 255, 0)       # 緑
-TEXT_COLOR = (255, 255, 255)  # 白
+BOX_COLOR = (0, 255, 0)
+TEXT_COLOR = (255, 255, 255)
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 
-sign_count = 0
 detected_logs = []
+frame_num = 0
+sign_count = 0
+
+print("===== Chari-Eye 標識認識開始 =====")
 
 # ==========================================
-# 4. 検出結果
+# 3. 動画処理
 # ==========================================
-for result in results:
+while cap.isOpened():
 
-    if result.boxes is None:
-        continue
+    ret, frame = cap.read()
 
-    for box in result.boxes:
+    if not ret:
+        break
 
-        score = float(box.conf[0].item())
+    frame_num += 1
 
-        # 20%未満は無視
-        if score < 0.20:
+    resized = cv2.resize(frame, (640, 640))
+
+    results = model(resized, verbose=False)
+
+    for result in results:
+
+        if result.boxes is None:
             continue
 
-        sign_count += 1
+        for box in result.boxes:
 
-        # 座標取得
-        x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
+            score = float(box.conf[0].item())
 
-        x1 = int(x1 * width / 640)
-        y1 = int(y1 * height / 640)
-        x2 = int(x2 * width / 640)
-        y2 = int(y2 * height / 640)
+            if score < 0.60:
+                continue
 
-        cls_id = int(box.cls[0].item())
+            sign_count += 1
 
-        if cls_id in model.names:
-            class_name = model.names[cls_id]
-        else:
-            class_name = f"Unknown({cls_id})"
+            x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
 
-        # ％表示
-        confidence = score * 100
+            x1 = int(x1 * width / 640)
+            y1 = int(y1 * height / 640)
+            x2 = int(x2 * width / 640)
+            y2 = int(y2 * height / 640)
 
-        label = f"{class_name} {confidence:.1f}%"
+            cls_id = int(box.cls[0].item())
 
-        print(f"検出[{sign_count}] {label}")
+            # ===================================
+            # stop標識(ID:2)以外は無視
+            # ===================================
+            if cls_id != 2:
+                continue
 
-        detected_logs.append(
-            f"{class_name},{confidence:.1f},{x1},{y1},{x2},{y2}\n"
-        )
+            class_name = model.names.get(cls_id, f"Unknown({cls_id})")
 
-        # ===================================
-        # □を描画
-        # ===================================
-        cv2.rectangle(
-            frame,
-            (x1, y1),
-            (x2, y2),
-            BOX_COLOR,
-            3
-        )
+            confidence = score * 100
 
-        # ===================================
-        # ラベル背景
-        # ===================================
-        (text_w, text_h), baseline = cv2.getTextSize(
-            label,
-            FONT,
-            0.7,
-            2
-        )
+            label = f"{class_name} {confidence:.1f}%"
 
-        cv2.rectangle(
-            frame,
-            (x1, y1 - text_h - 10),
-            (x1 + text_w + 10, y1),
-            BOX_COLOR,
-            -1
-        )
+            print(f"Frame {frame_num}: {label}")
 
-        # ===================================
-        # ラベル表示
-        # ===================================
-        cv2.putText(
-            frame,
-            label,
-            (x1 + 5, y1 - 5),
-            FONT,
-            0.7,
-            TEXT_COLOR,
-            2
-        )
+            detected_logs.append(
+                f"{frame_num},{class_name},{confidence:.1f},{x1},{y1},{x2},{y2}\n"
+            )
+
+            # □を描画
+            cv2.rectangle(
+                frame,
+                (x1, y1),
+                (x2, y2),
+                BOX_COLOR,
+                3
+            )
+
+            # ラベル背景
+            (tw, th), _ = cv2.getTextSize(
+                label,
+                FONT,
+                0.7,
+                2
+            )
+
+            cv2.rectangle(
+                frame,
+                (x1, y1 - th - 10),
+                (x1 + tw + 10, y1),
+                BOX_COLOR,
+                -1
+            )
+
+            # ラベル表示
+            cv2.putText(
+                frame,
+                label,
+                (x1 + 5, y1 - 5),
+                FONT,
+                0.7,
+                TEXT_COLOR,
+                2
+            )
+
+    # 出力動画へ保存
+    writer.write(frame)
+
+    # 画面表示
+    cv2.imshow("Chari-Eye", frame)
+
+    # qキーで終了
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
 
 # ==========================================
-# 5. 保存
+# 4. 保存
 # ==========================================
-if sign_count > 0:
+cap.release()
+writer.release()
+cv2.destroyAllWindows()
 
-    cv2.imwrite(OUTPUT_IMAGE, frame)
+with open(OUTPUT_TXT, "w", encoding="utf-8") as f:
+    f.writelines(detected_logs)
 
-    with open(OUTPUT_TXT, "w", encoding="utf-8") as f:
-        f.writelines(detected_logs)
-
-    print("\n===== 認識完了 =====")
-    print(f"検出数 : {sign_count}")
-    print(f"画像保存 : {OUTPUT_IMAGE}")
-    print(f"ログ保存 : {OUTPUT_TXT}")
-
-else:
-    print("標識は検出されませんでした。")
+print("\n===== 認識完了 =====")
+print(f"総検出数 : {sign_count}")
+print(f"動画保存 : {OUTPUT_VIDEO}")
+print(f"ログ保存 : {OUTPUT_TXT}")
