@@ -1,0 +1,13 @@
+# Python 仮想環境
+.venv/
+
+# Pythonキャッシュ
+__pycache__/
+*.pyc
+
+# 推論結果
+output_sign_result.mp4
+output_sign_result.txt
+
+# VSCode
+.vscode/
