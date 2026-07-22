@@ -1,0 +1,43 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <ui:VisualElement name="root" style="flex-grow: 0; width: 1080px; height: 1920px; background-color: rgb(18, 20, 22);">
+        <ui:VisualElement name="Header" style="flex-grow: 0; width: 100%; height: 100px; color: rgb(30, 32, 34); flex-direction: row; align-items: center; background-color: rgb(35, 35, 35); position: relative;">
+            <ui:Label text="Chari-Eye" name="Title" enable-rich-text="false" style="color: rgb(215, 245, 56); -unity-font-style: bold; flex-grow: 1; justify-content: center; align-self: center; font-size: 60px; -unity-text-align: upper-left; align-items: flex-start; align-content: flex-start; margin-left: 30px; background-color: rgb(35, 35, 35); margin-top: 0; padding-top: 0; margin-bottom: 0; margin-right: 0; padding-left: 15px;"/>
+        </ui:VisualElement>
+        <ui:Label text="こんにちは、ライダーさん！" name="MessageText" style="font-size: 60px; color: rgb(208, 192, 200); -unity-font-style: bold; margin-left: 30px; margin-right: 20px; margin-top: 20px; margin-bottom: 20px; -unity-text-align: upper-left; align-items: center; align-self: stretch; justify-content: center; white-space: nowrap; position: relative; padding-left: 20px;"/>
+        <ui:ScrollView name="MainScroll" style="flex-grow: 1; padding-left: 16px; padding-right: 16px; padding-top: 16px; overflow: hidden; padding-bottom: 140px;">
+            <ui:VisualElement name="TimeContainer" style="flex-grow: 0; width: 100%; aspect-ratio: 1.777778; border-top-left-radius: 45px; border-top-right-radius: 45px; border-bottom-right-radius: 45px; border-bottom-left-radius: 45px; background-color: rgb(40, 42, 44); margin-top: 10px; margin-right: 14px; margin-bottom: 10px; margin-left: 20px; padding-bottom: 20px; padding-right: 40px; padding-left: 40px;">
+                <ui:Label text="00:00" name="HomeTimeLabel" style="color: rgb(255, 255, 255); font-size: 240px; -unity-font-style: bold; -unity-text-align: upper-center; margin-top: 50px;"/>
+                <ui:Label text="新潟県 新潟市" name="HomeLocationLabel" style="color: rgb(255, 255, 255); font-size: 50px; -unity-text-align: upper-center; margin-top: 30px;"/>
+            </ui:VisualElement>
+            <ui:VisualElement name="BentoGrid" style="flex-grow: 1; flex-direction: row; flex-wrap: wrap; width: 100%; margin-left: 0; margin-right: 10px; margin-top: 20px; margin-bottom: 20px; padding-right: 20px; padding-left: 20px;">
+                <ui:VisualElement name="BatteryCard" style="flex-grow: 1; width: 48%; height: 180px; background-color: rgb(40, 42, 44); margin-right: 10px; margin-left: 10px; margin-top: 10px; margin-bottom: 10px; border-top-left-radius: 45px; border-top-right-radius: 45px; border-bottom-right-radius: 45px; border-bottom-left-radius: 45px;">
+                    <ui:VisualElement name="CardHeader" style="flex-grow: 1; margin-left: 0; padding-top: 16px; padding-right: 20px; padding-bottom: 16px; padding-left: 20px; margin-top: 0; margin-right: 0; margin-bottom: 0;">
+                        <ui:Label text="デバイス接続中" name="BatteryText" style="color: rgb(215, 245, 56); font-size: 32px; -unity-font-style: bold; -unity-text-align: upper-left; align-items: center; justify-content: space-between; align-self: auto; margin-left: 10px;"/>
+                        <ui:Label text="--%" name="HomeBatteryLabel" style="font-size: 60px; -unity-font-style: bold; color: rgb(215, 245, 56); margin-left: 10px;"/>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="WeatherCard" style="flex-grow: 1; width: 48%; height: 180px; background-color: rgb(40, 42, 44); margin-right: 10px; margin-top: 10px; margin-bottom: 10px; margin-left: 10px; border-top-left-radius: 45px; border-top-right-radius: 45px; border-bottom-right-radius: 45px; border-bottom-left-radius: 45px;">
+                    <ui:VisualElement name="CardHeader" style="flex-grow: 1; padding-top: 16px; padding-right: 20px; padding-bottom: 16px; padding-left: 20px;">
+                        <ui:Label text="現在の天気" enable-rich-text="false" name="WeatherText" style="color: rgb(215, 245, 56); font-size: 32px; -unity-font-style: bold;"/>
+                        <ui:Label text="--℃" name="HomeWeatherLabel" style="color: rgb(215, 245, 56); font-size: 60px; -unity-font-style: bold;"/>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Button text="▷走行開始" name="StartButton" style="font-size: 110px; color: rgb(0, 0, 0); background-color: rgb(215, 245, 56); width: auto; height: auto; flex-grow: 0; flex-shrink: 0; border-top-left-radius: 110px; border-top-right-radius: 110px; border-bottom-right-radius: 110px; border-bottom-left-radius: 110px; -unity-font-style: bold; padding-top: 30px; padding-bottom: 30px; padding-left: 0; padding-right: 0; margin-left: 40px; margin-right: 40px;"/>
+        </ui:ScrollView>
+        <ui:VisualElement name="FooterContainer" style="flex-grow: 0; width: 100%; height: 140px; background-color: rgba(225, 225, 225, 0); flex-direction: row; align-items: center; justify-content: space-around; position: absolute; top: auto; left: 0; bottom: 0; right: 0;">
+            <ui:VisualElement name="NavDriveButton" style="flex-grow: 1; align-items: center; width: 25%; height: 100%; justify-content: center; border-top-left-radius: 35px; border-top-right-radius: 35px; border-bottom-right-radius: 35px; border-bottom-left-radius: 35px; border-left-color: rgb(0, 0, 0); border-right-color: rgb(0, 0, 0); border-top-color: rgb(0, 0, 0); border-bottom-color: rgb(0, 0, 0); background-color: rgb(215, 245, 56); background-size: 70px 70px; flex-shrink: 1; overflow: hidden; -unity-background-scale-mode: scale-to-fit;">
+                <ui:VisualElement name="RunIconImage" style="flex-grow: 1; background-image: url(&quot;project://database/Assets/UI/Textures/screen.png?fileID=2800000&amp;guid=39e03f37797165f4e8831d9cc003d6d4&amp;type=3#screen&quot;); width: 90px; height: 50px; -unity-background-scale-mode: scale-to-fit; border-left-color: rgb(96, 96, 95); border-right-color: rgb(96, 96, 95); border-top-color: rgb(96, 96, 95); border-bottom-color: rgb(96, 96, 95); -unity-background-image-tint-color: rgb(96, 96, 95);"/>
+                <ui:Label text="走行" name="LogRunLabel" style="font-size: 25px; -unity-font-style: bold; background-color: rgba(0, 0, 0, 0); -unity-text-outline-color: rgb(0, 0, 0); color: rgb(96, 96, 95);"/>
+            </ui:VisualElement>
+            <ui:VisualElement name="LogButton" style="flex-grow: 1; width: 25%; height: 100%; align-items: center; justify-content: center; background-color: rgba(0, 0, 0, 0); -unity-background-image-tint-color: rgb(125, 125, 125); border-top-left-radius: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; border-bottom-left-radius: 0; border-left-color: rgb(0, 0, 0); border-right-color: rgb(0, 0, 0); border-top-color: rgb(0, 0, 0); border-bottom-color: rgb(0, 0, 0); overflow: hidden; flex-shrink: 0; background-size: 100% 100%;">
+                <ui:VisualElement name="LogIcomImage" style="flex-grow: 1; background-image: url(&quot;project://database/Assets/UI/Textures/screen%201.png?fileID=2800000&amp;guid=74a4b1ea21b20ed4a8a5d665f21b1373&amp;type=3#screen 1&quot;); width: 90px; height: 50px; -unity-background-image-tint-color: rgb(255, 255, 255); background-color: rgba(0, 0, 0, 0); color: rgb(104, 86, 86);"/>
+                <ui:Label text="ログ" name="LogButtonLabel" style="font-size: 25px; -unity-font-style: bold; color: rgb(255, 255, 171);"/>
+            </ui:VisualElement>
+            <ui:VisualElement name="NavSettingsButton" style="flex-grow: 1; align-items: center; justify-content: center; width: 25%; height: 100%;">
+                <ui:VisualElement name="SettingIconImage" style="flex-grow: 1; width: 90px; height: 50px; background-image: url(&quot;project://database/Assets/UI/Textures/screen%202.png?fileID=2800000&amp;guid=986230985a9e8a54290ab269643abda0&amp;type=3#screen 2&quot;);"/>
+                <ui:Label text="設定" name="LogSettingLabel" style="font-size: 25px; color: rgb(255, 255, 171); -unity-font-style: bold; -unity-text-outline-color: rgb(0, 0, 0);"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
