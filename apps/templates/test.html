@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>画像アップロード・連続送信テスト</title>
+
+    <style>
+        body {
+            font-family: sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            background: white;
+            padding: 25px;
+            margin-bottom: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        h1 {
+            font-size: 24px;
+        }
+
+        h2 {
+            font-size: 19px;
+            margin-top: 25px;
+        }
+
+        input {
+            display: block;
+            width: 100%;
+            margin: 10px 0 20px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 12px 25px;
+            cursor: pointer;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            margin-top: 5px;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        button:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        hr {
+            margin: 30px 0;
+            border: none;
+            border-top: 1px solid #ddd;
+        }
+
+        .result {
+            margin-top: 20px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            line-height: 1.7;
+        }
+
+        .progress {
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .gif-item {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+
+        .gif-item img {
+            display: block;
+            max-width: 100%;
+            height: auto;
+            margin-top: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+
+        .success {
+            color: #15803d;
+        }
+
+        .error {
+            color: #dc2626;
+        }
+    </style>
+
+</head>
+
+<body>
+
+    <!-- ================================= -->
+    <!-- 1. 画像を1枚アップロード -->
+    <!-- ================================= -->
+
+    <div class="container">
+
+        <h1>画像アップロードテスト</h1>
+
+        <form id="uploadForm">
+
+            <label>画像</label>
+
+            <input type="file" name="photo" accept="image/jpeg,image/png" required>
+
+            <label>撮影日時</label>
+
+            <input type="datetime-local" name="shooting_date" required>
+
+            <label>ファイル名</label>
+
+            <input type="text" name="filename" required>
+
+            <label>スピード</label>
+
+            <input type="number" name="speed" step="any" value="0" required>
+
+            <button type="submit" id="uploadButton">
+                画像を送信
+            </button>
+
+        </form>
+
+        <div id="uploadResult" class="result"></div>
+
+    </div>
+
+
+    <!-- ================================= -->
+    <!-- 2. フォルダ内の画像を連続送信 -->
+    <!-- ================================= -->
+
+    <div class="container">
+
+        <h1>フォルダ内の画像を連続送信</h1>
+
+        <p>
+            フォルダを選択すると、その中にあるJPG・JPEG・PNG画像を
+            ファイル名順に1枚ずつ送信します。
+        </p>
+
+        <label>画像フォルダ</label>
+
+        <input type="file" id="folderInput" webkitdirectory multiple accept="image/jpeg,image/png">
+
+        <label>送信時のスピード</label>
+
+        <input type="number" id="batchSpeed" value="0" step="any">
+
+        <button type="button" id="batchButton">
+            連続送信開始
+        </button>
+
+        <div id="progress" class="progress"></div>
+
+        <div id="batchResult" class="result"></div>
+
+    </div>
+
+
+    <!-- ================================= -->
+    <!-- 3. START処理 -->
+    <!-- ================================= -->
+
+    <div class="container">
+
+        <h1>START処理</h1>
+
+        <p>
+            GIF生成・ログ保存・データベース初期化を実行します。
+        </p>
+
+        <button type="button" id="startButton">
+            START処理を実行
+        </button>
+
+        <div id="startResult" class="result"></div>
+
+        <hr>
+
+        <h2>生成されたGIF</h2>
+
+        <div id="gifContainer"></div>
+
+    </div>
+
+
+    <script>
+
+        // =================================
+        // 1. 画像を1枚アップロード
+        // =================================
+
+        const uploadForm =
+            document.getElementById("uploadForm");
+
+        const uploadButton =
+            document.getElementById("uploadButton");
+
+        const uploadResult =
+            document.getElementById("uploadResult");
+
+
+        uploadForm.addEventListener("submit", async (event) => {
+
+            event.preventDefault();
+
+            const formData = new FormData(uploadForm);
+
+            uploadButton.disabled = true;
+
+            uploadResult.textContent = "画像送信中...";
+
+            try {
+
+                const response = await fetch("/upload", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.error || "画像送信に失敗しました"
+                    );
+                }
+
+                uploadResult.textContent =
+                    "送信成功\n\n" +
+                    JSON.stringify(data, null, 2);
+
+                uploadResult.className = "result success";
+
+            } catch (error) {
+
+                uploadResult.textContent =
+                    "通信エラー: " + error.message;
+
+                uploadResult.className = "result error";
+
+            } finally {
+
+                uploadButton.disabled = false;
+
+            }
+
+        });
+
+
+        // =================================
+        // 2. フォルダ内の画像を連続送信
+        // =================================
+
+        const folderInput =
+            document.getElementById("folderInput");
+
+        const batchButton =
+            document.getElementById("batchButton");
+
+        const batchSpeed =
+            document.getElementById("batchSpeed");
+
+        const progress =
+            document.getElementById("progress");
+
+        const batchResult =
+            document.getElementById("batchResult");
+
+
+        batchButton.addEventListener("click", async () => {
+
+            // 選択したファイルを取得
+            const files = Array.from(folderInput.files);
+
+            // 画像だけ取得
+            const images = files.filter(file => {
+
+                return [
+                    "image/jpeg",
+                    "image/png"
+                ].includes(file.type);
+
+            });
+
+            if (images.length === 0) {
+
+                alert("画像フォルダを選択してください");
+
+                return;
+
+            }
+
+            // スピードの確認
+            const speed = batchSpeed.value;
+
+            if (speed === "" || !Number.isFinite(Number(speed))) {
+
+                alert("正しいスピードを入力してください");
+
+                return;
+
+            }
+
+            // ファイル名順に並び替え
+            images.sort((a, b) => {
+
+                return a.name.localeCompare(
+                    b.name,
+                    undefined,
+                    { numeric: true }
+                );
+
+            });
+
+            batchButton.disabled = true;
+
+            batchResult.textContent = "";
+
+            let successCount = 0;
+            let errorCount = 0;
+
+            progress.textContent =
+                `送信準備完了: ${images.length}枚`;
+
+            // 1枚ずつ順番に送信
+            for (let i = 0; i < images.length; i++) {
+
+                const photo = images[i];
+
+                progress.textContent =
+                    `送信中: ${i + 1} / ${images.length}枚`;
+
+                const formData = new FormData();
+
+                // 画像
+                formData.append("photo", photo);
+
+                // ファイル名
+                formData.append("filename", photo.name);
+
+                // ファイルの最終更新日時
+                const shootingDate =
+                    new Date(photo.lastModified);
+
+                // datetime-local形式に変換
+                const localDate = new Date(
+                    shootingDate.getTime() -
+                    shootingDate.getTimezoneOffset() * 60000
+                );
+
+                formData.append(
+                    "shooting_date",
+                    localDate.toISOString().slice(0, 16)
+                );
+
+                // スピード
+                formData.append("speed", speed);
+
+                try {
+
+                    const response = await fetch("/upload", {
+
+                        method: "POST",
+
+                        body: formData
+
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+
+                        throw new Error(
+                            data.error || "送信失敗"
+                        );
+
+                    }
+
+                    successCount++;
+
+                    batchResult.textContent +=
+                        `【成功】${photo.name}\n` +
+                        `AI判定: ${data.result_string}\n` +
+                        `停止判定: ${data.is_stopped}\n\n`;
+
+                } catch (error) {
+
+                    errorCount++;
+
+                    batchResult.textContent +=
+                        `【失敗】${photo.name}\n` +
+                        `原因: ${error.message}\n\n`;
+
+                }
+
+            }
+
+            // 全画像の送信終了
+            progress.textContent =
+                `送信完了: ${successCount}枚成功 / ${errorCount}枚失敗`;
+
+            if (errorCount === 0) {
+
+                progress.className = "progress success";
+
+            } else {
+
+                progress.className = "progress error";
+
+            }
+
+            batchButton.disabled = false;
+
+        });
+
+
+        // =================================
+        // 3. START処理
+        // =================================
+
+        const startButton =
+            document.getElementById("startButton");
+
+        const startResult =
+            document.getElementById("startResult");
+
+        const gifContainer =
+            document.getElementById("gifContainer");
+
+
+        startButton.addEventListener("click", async () => {
+
+            const confirmStart = confirm(
+                "START処理を実行しますか？\n\n" +
+                "GIF生成後、DBと画像ファイルの初期化が行われます。"
+            );
+
+            if (!confirmStart) {
+                return;
+            }
+
+            startButton.disabled = true;
+
+            startResult.textContent =
+                "START処理を実行中...";
+
+            gifContainer.innerHTML = "";
+
+            try {
+
+                const response = await fetch("/start", {
+
+                    method: "POST"
+
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+
+                    throw new Error(
+                        data.error || "START処理に失敗しました"
+                    );
+
+                }
+
+                startResult.textContent =
+                    "START処理が完了しました";
+
+                startResult.className = "result success";
+
+                // GIFの表示
+                if (
+                    data.gif_urls &&
+                    data.gif_urls.length > 0
+                ) {
+
+                    data.gif_urls.forEach((url, index) => {
+
+                        const item =
+                            document.createElement("div");
+
+                        item.className = "gif-item";
+
+                        const title =
+                            document.createElement("p");
+
+                        title.textContent =
+                            `生成GIF ${index + 1}`;
+
+                        const img =
+                            document.createElement("img");
+
+                        img.src =
+                            url + "?t=" + Date.now();
+
+                        img.alt = "生成されたGIF";
+
+                        // GIF読み込み失敗
+                        img.onerror = () => {
+
+                            const errorMessage =
+                                document.createElement("p");
+
+                            errorMessage.textContent =
+                                "GIFの読み込みに失敗しました";
+
+                            errorMessage.className = "error";
+
+                            item.appendChild(errorMessage);
+
+                        };
+
+                        item.appendChild(title);
+
+                        item.appendChild(img);
+
+                        gifContainer.appendChild(item);
+
+                    });
+
+                } else {
+
+                    gifContainer.textContent =
+                        "表示できるGIFがありません。";
+
+                }
+
+            } catch (error) {
+
+                startResult.textContent =
+                    "エラー: " + error.message;
+
+                startResult.className = "result error";
+
+            } finally {
+
+                startButton.disabled = false;
+
+            }
+
+        });
+
+    </script>
+
+</body>
+
+</html>

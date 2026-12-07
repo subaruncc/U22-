@@ -1,0 +1,16 @@
+# Python仮想環境
+venv_webapp/
+.venv/
+venv/
+
+# Pythonキャッシュ
+__pycache__/
+*.pyc
+
+# 生成GIF
+static/gifs/*
+!static/gifs/.gitkeep
+
+# 一時ファイル
+uploads/temp/*
+uploads/processed/*
