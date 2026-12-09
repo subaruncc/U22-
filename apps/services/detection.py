@@ -8,7 +8,7 @@ import numpy as np
 
 # ONNXモデルの保存場所
 BASE_DIR = Path(__file__).resolve().parent
-MODEL_PATH = BASE_DIR / "models" / "hyousiki5.onnx"
+MODEL_PATH = BASE_DIR / "models" / "hyousiki6.onnx"
 
 # AIモデル
 net = None
@@ -28,18 +28,13 @@ def load_model():
             f"ONNXモデルが見つかりません: {MODEL_PATH}"
         )
 
-    print("MODEL_PATH:", MODEL_PATH)
-    print("EXISTS:", MODEL_PATH.exists())
-    print("FILE SIZE:", MODEL_PATH.stat().st_size)
-
-    print("OpenCV Version:", cv2.__version__)
-    print("Current Directory:", os.getcwd())
+    
 
     # ファイルをバイナリとして読み込む
     with open(MODEL_PATH, "rb") as f:
         model_data = f.read()
 
-    print("Read Bytes:", len(model_data))
+
 
     # OpenCVにバイトデータを渡す
     net = cv2.dnn.readNetFromONNX(model_data)
@@ -83,14 +78,12 @@ def detect_image(image_bytes):
         crop=False
     )
     print("----- AI推論開始 -----")
-    print("画像データのサイズ:", len(image_bytes))
-    print("blobの形状:", blob.shape)
-    print("blobのデータ型:", blob.dtype)
+
 
     net.setInput(blob)
-    print("net.setInput() 成功")
+
     outputs = net.forward()
-    print("net.forward() 成功")
+
 
     # ③ AIの出力結果を解析
     pred = outputs[0]
